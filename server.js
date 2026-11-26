@@ -15,6 +15,7 @@ const pool = new Pool({
 });
 
 async function iniciarServidor() {
+    // Criar tabela no PostgreSQL
     await pool.query(`
         CREATE TABLE IF NOT EXISTS respostas (
             id SERIAL PRIMARY KEY,
@@ -27,6 +28,7 @@ async function iniciarServidor() {
         )
     `);
 
+    // Receber respostas do formulário
     app.post("/api/respostas", async (req, res) => {
         try {
             const { apelido, cor, numero, comida, personagem } = req.body;
@@ -42,18 +44,35 @@ async function iniciarServidor() {
                 });
             }
 
-            await pool.query(
+            const dados = {
+                apelido: apelido.trim().slice(0, 30),
+                cor: cor.trim().slice(0, 20),
+                numero: numero.trim().slice(0, 10),
+                comida: comida.trim().slice(0, 30),
+                personagem: personagem.trim().slice(0, 30)
+            };
+
+            // Salvar no PostgreSQL
+            const resultado = await pool.query(
                 `INSERT INTO respostas
                 (apelido, cor, numero, comida, personagem)
-                VALUES ($1, $2, $3, $4, $5)`,
+                VALUES ($1, $2, $3, $4, $5)
+                RETURNING id, criada_em`,
                 [
-                    apelido.trim().slice(0, 30),
-                    cor.trim().slice(0, 20),
-                    numero.trim().slice(0, 10),
-                    comida.trim().slice(0, 30),
-                    personagem.trim().slice(0, 30)
+                    dados.apelido,
+                    dados.cor,
+                    dados.numero,
+                    dados.comida,
+                    dados.personagem
                 ]
             );
+
+            // Mostrar respostas fictícias nos Logs da Render
+            console.log("Nova resposta fictícia recebida:", {
+                id: resultado.rows[0].id,
+                ...dados,
+                criada_em: resultado.rows[0].criada_em
+            });
 
             res.json({
                 success: true,
@@ -62,6 +81,7 @@ async function iniciarServidor() {
 
         } catch (erro) {
             console.error("Erro ao salvar resposta:", erro.message);
+
             res.status(500).json({
                 success: false,
                 message: "Não foi possível salvar as respostas."
@@ -69,7 +89,7 @@ async function iniciarServidor() {
         }
     });
 
-    // Consulta administrativa protegida por token.
+    // Consulta administrativa protegida
     app.get("/api/admin/respostas", async (req, res) => {
         const token = process.env.ADMIN_TOKEN;
 
@@ -91,6 +111,7 @@ async function iniciarServidor() {
 
         } catch (erro) {
             console.error("Erro ao consultar respostas:", erro.message);
+
             res.status(500).json({
                 success: false,
                 message: "Erro ao consultar respostas."
@@ -98,6 +119,7 @@ async function iniciarServidor() {
         }
     });
 
+    // Página inicial do servidor
     app.get("/", (req, res) => {
         res.send("Servidor do desafio está funcionando!");
     });
